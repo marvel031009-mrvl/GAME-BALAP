@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #1a1a1a; color: white; text-align: center; margin: 0; padding: 20px; }
+        #guide { background: #333; padding: 10px; border-bottom: 2px solid #555; margin-bottom: 20px; }
+        #game-container { position: relative; width: 100%; transition: transform 0.05s; }
+        #track { width: 95%; height: 200px; background: #444; margin: 20px auto; position: relative; border-bottom: 8px solid #fff; border-top: 8px solid #fff; overflow: hidden; border-radius: 5px; }
+        
+        /* Tombol & Menu */
+        #menu-panel { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 15px; background: #222; border-radius: 10px; }
+        button { padding: 10px 15px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; transition: 0.2s; }
+        button:hover { transform: scale(1.05); filter: brightness(1.2); }
+        
+        .car { font-size: 35px; position: absolute; right: 10%; transition: right 0.05s linear; }
+        #car-player { top: 15px; font-size: 50px; z-index: 10; }
+        .ai { top: 70px; opacity: 0.8; }
+        
+        .speeding #speed-lines { opacity: 1; }
+        .nitro-visual { filter: drop-shadow(0 0 10px #ffcc00); }
+    </style>
+</head>
+<body>
+
+    <div id="guide">
+        <p><b>PANDUAN:</b> Tahan <b>D</b> untuk Jalan | Tekan <b>G</b> untuk NOS</p>
+    </div>
+
+    <div id="game-container">
+        <div id="track">
+            <div id="car-player" class="car">🏎️</div>
+            <div id="ai1" class="car ai" style="top: 60px;">🚗</div>
+            <div id="ai2" class="car ai" style="top: 100px;">🚗</div>
+            <div id="ai3" class="car ai" style="top: 140px;">🚗</div>
+            <div id="ai4" class="car ai" style="top: 180px;">🚗</div>
+            <div id="ai5" class="car ai" style="top: 220px;">🚗</div>
+        </div>
+    </div>
+
+    <div id="ui">
+        <h3>Coins: <span id="coins">0</span> | Mobil: <span id="my-car">Basic</span> | Level: <span id="income-lvl">0</span></h3>
+        <p id="track-info">Track: <span id="track-desc">Dasar</span> (<span id="track-km">1</span> KM)</p>
+        
+        <div id="menu-panel">
+            <button onclick="buyCar('Basic')" style="background: #7f8c8d;">Basic (Free)</button>
+            <button onclick="buyCar('A55')" style="background: #e67e22;">A55 (1500)</button>
+            <button onclick="buyCar('F1')" style="background: #c0392b;">F1 (5000)</button>
+            <button onclick="upgradeIncome()" style="background: #27ae60;">Upgrade Income (500)</button>
+            <button onclick="initGame()" style="background: #3498db; color: white;">MULAI</button>
+            <button onclick="restartGame()" style="background: #95a5a6;">RESTART</button>
+        </div>
+
+        <h2 id="status" style="color: #ffcc00; margin-top: 20px;">Tekan MULAI untuk Balapan!</h2>
+    </div>
+
+<script>
+    const cars = {
+        'Basic': { speed: 80, nosBoost: 0, duration: 0, cooldown: 0, price: 0, distance: 1, desc: "Sirkuit Desa" },
+        'A55': { speed: 120, nosBoost: 40, duration: 3000, cooldown: 13000, price: 1500, distance: 10, desc: "Tol Antar Kota" },
+        'F1': { speed: 600, nosBoost: 200, duration: 4000, cooldown: 10000, price: 5000, distance: 100, desc: "Super Speedway" }
+    };
+
+    let playerCarType = 'Basic';
+    let playerPos = 90; 
+    let aiPositions = [90, 90, 90, 90, 90];
+    let coins = 0;
+    let incomeLevel = 0;
+    let isMoving = false;
+    let isRacing = false;
+    let nitroActive = false;
+    let canUseNitro = true;
+    let ownedCars = ['Basic'];
+
+    const car = document.getElementById('car-player');
+    const aiCars = [document.getElementById('ai1'), document.getElementById('ai2'), document.getElementById('ai3'), document.getElementById('ai4'), document.getElementById('ai5')];
+    const statusText = document.getElementById('status');
+    const coinDisplay = document.getElementById('coins');
+    const incomeDisplay = document.getElementById('income-lvl');
+
+    document.addEventListener('keydown', (e) => {
+        if (!isRacing) return;
+        if (e.key.toLowerCase() === 'd') isMoving = true;
+        if (e.key.toLowerCase() === 'g' && !nitroActive && canUseNitro && cars[playerCarType].nosBoost > 0) activateNitro();
+    });
+
+    document.addEventListener('keyup', (e) => {
+        if (e.key.toLowerCase() === 'd') isMoving = false;
+    });
+
+    function activateNitro() {
+        nitroActive = true;
+        canUseNitro = false;
+        car.classList.add('nitro-visual');
+        setTimeout(() => { nitroActive = false; car.classList.remove('nitro-visual'); }, cars[playerCarType].duration);
+        setTimeout(() => { canUseNitro = true; }, cars[playerCarType].cooldown);
+    }
+
+    function upgradeIncome() {
+        if (incomeLevel < 3) {
+            if (coins >= 500) {
+                coins -= 500;
+                incomeLevel++;
+                coinDisplay.innerText = coins;
+                incomeDisplay.innerText = incomeLevel;
+                alert("Upgrade Income Berhasil!");
+            } else { alert("Koin tidak cukup!"); }
+        } else { alert("Upgrade maksimal!"); }
+    }
+
+    function buyCar(type) {
+        if (ownedCars.includes(type)) {
+            playerCarType = type;
+            document.getElementById('my-car').innerText = type;
+            document.getElementById('track-desc').innerText = cars[type].desc;
+            document.getElementById('track-km').innerText = cars[type].distance;
+            alert(type + " dipilih!");
+        } else if (coins >= cars[type].price) {
+            coins -= cars[type].price;
+            ownedCars.push(type);
+            playerCarType = type;
+            coinDisplay.innerText = coins;
+            document.getElementById('my-car').innerText = type;
+            alert(type + " berhasil dibeli!");
+        } else { alert("Koin tidak cukup!"); }
+    }
+
+    function restartGame() {
+        isRacing = false;
+        isMoving = false;
+        playerPos = 90;
+        aiPositions = [90, 90, 90, 90, 90];
+        car.style.right = "10%";
+        aiCars.forEach(el => el.style.right = "10%");
+        statusText.innerText = "Game di-restart. Tekan MULAI!";
+    }
+
+    function gameLoop() {
+        if (!isRacing) return;
+        let distanceFactor = cars[playerCarType].distance;
+        let speedFactor = 0.006 / Math.pow(distanceFactor, 0.7);
+        let currentSpeed = cars[playerCarType].speed;
+        if (nitroActive) currentSpeed += cars[playerCarType].nosBoost;
+
+        if (isMoving && playerPos > 0) {
+            playerPos -= (currentSpeed * speedFactor);
+            car.style.right = (100 - playerPos) + "%";
+        }
+
+        let aiWon = false;
+        aiPositions = aiPositions.map(pos => {
+            let aiSpeed = (currentSpeed * 0.625) + ((Math.random() * 15) - 7.5);
+            if (nitroActive) aiSpeed += (cars[playerCarType].nosBoost * 0.4);
+            let newPos = pos > 0 ? pos - (aiSpeed * speedFactor) : 0;
+            if (newPos <= 0) aiWon = true; 
+            return newPos;
+        });
+        aiCars.forEach((el, index) => { el.style.right = (100 - aiPositions[index]) + "%"; });
+
+        if (aiWon) {
+            isRacing = false;
+            statusText.innerText = "KALAH! Lawan lebih cepat!";
+        } else if (playerPos <= 0) {
+            isRacing = false;
+            let reward = 500 + (incomeLevel * 1500);
+            statusText.innerText = "FINISH! Menang! Hadiah: " + reward;
+            coins += reward;
+            coinDisplay.innerText = coins;
+        } else { requestAnimationFrame(gameLoop); }
+    }
+
+    function initGame() {
+        if(isRacing) return;
+        playerPos = 90;
+        aiPositions = [90, 90, 90, 90, 90];
+        isRacing = true;
+        statusText.innerText = "BALAPAN DIMULAI!";
+        gameLoop();
+    }
+</script>
+</body>
+</html>
